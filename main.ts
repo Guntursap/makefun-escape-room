@@ -8,11 +8,11 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineGame, type GameManifest } from "./vendor/makefun-game.ts";
+import { buildDossier } from "./vendor/makefun-game.ts";
 
 const root: string = dirname(fileURLToPath(import.meta.url));
 
-const manifest: GameManifest = defineGame({
+const manifest = {
   title: "The Midnight Observatory",
   slug: "best-escape-room-game-20261221-1600",
   genre: "escape room",
@@ -35,7 +35,8 @@ const manifest: GameManifest = defineGame({
     "Fit the crank to the telescope and count the Seven Sisters (7).",
     "The clock stopped at 4:17. Hour, minute, sisters: enter 4177 on the door keypad.",
   ],
-});
+};
+const CAPS = { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, game_max_files: 993, game_max_bytes: 50331648 };
 
 const REQUIRED_GAME_FILES: string[] = ["game/index.html", "game/game.js", "game/style.css"];
 
@@ -80,19 +81,11 @@ function build(): void {
   rmSync(join(outDir, "game"), { recursive: true, force: true }); // no stale files
   mkdirSync(outDir, { recursive: true });
   cpSync(join(root, "game"), join(outDir, "game"), { recursive: true });
-  const shots: string[] = readdirSync(join(root, "screenshots"))
-    .filter((n: string) => /\.jpe?g$/i.test(n))
-    .sort()
-    .map((n: string) => "screenshots/" + n);
-  const dossier = {
-    ...manifest,
-    entry: "game/index.html",
-    screenshots: shots,
-    offline: true,
-    networkRequests: 0,
-  };
-  writeFileSync(join(outDir, "dossier.json"), JSON.stringify(dossier, null, 2) + "\n");
-  console.log("build ok: out/game/ copied, out/dossier.json written (" + shots.length + " screenshots)");
+  cpSync(join(root, "screenshots"), join(outDir, "screenshots"), { recursive: true });
+  writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  const dossier: Uint8Array = buildDossier(outDir, CAPS);
+  writeFileSync(join(outDir, "dossier.json"), dossier);
+  console.log("build ok: out/game/ copied, out/dossier.json written (" + dossier.length + " bytes)");
 }
 
 const mode: string = process.argv[2] ?? "all";
